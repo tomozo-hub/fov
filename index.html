@@ -1125,7 +1125,7 @@ const END_IMG_KW='assets/img/END_IMG_KW-95e35972.webp';
 const END_LINES=['グレイヴが倒れ、デッドエンド団は散り散りに逃げ去った。','縄をほどくと、ミカはジンの胸に飛び込んだ。','「来てくれるって、信じてた」','夕日が、二人とエンドシティを照らしていた。'];
 const END_LINES_K=['グレイヴが倒れ、デッドエンド団は散り散りに逃げ去った。','カインは何も言わず、屋上から夕日を見つめていた。','「……借りは、これで返したぜ」','街が、静かに夕焼けに染まっていく。'];
 function endKeyHTML(){const u=KAIN?END_IMG_K:END_IMG_J,w=KAIN?END_IMG_KW:END_IMG_JW,L=KAIN?END_LINES_K:END_LINES,tEnd=.8+L.length*1.1+.8;return '<div class="tkey ekey"><div class="tbg tbgP" style="background-image:url('+u+')"></div><div class="tbg tbgL" style="background-image:url('+w+')"></div><picture><source media="(orientation: landscape)" srcset="'+w+'"><img class="tart" style="object-position:50% 50%" src="'+u+'" alt="エンディング"></picture><div class="dtx"><div class="dln">'+L.map((l,i)=>'<p class="'+(/^「/.test(l)?'say':'')+'" style="animation-delay:'+(.8+i*1.1)+'s">'+l+'</p>').join('')+'</div><div class="dnext" style="animation-delay:'+(tEnd+2)+'s">▼</div></div><img class="endmk" style="animation-delay:'+tEnd+'s" src="'+END_TXT+'" alt="END"></div>'}
-const BUILD='12月12日 13時25分版';
+const BUILD='12月12日 13時40分版';
 function toggleLang(){LANG=LANG==='en'?'ja':'en';try{localStorage.setItem('haito_lang',LANG)}catch(e){}applyLang();showScreen(titleHTML())}  // 選んだ言語は次回も使う
 function titleHTML(){
  return '<div class="tkey"><div class="tbg tbgP" style="background-image:url('+TITLE_IMG+')"></div><div class="tbg tbgL" style="background-image:url('+TITLE_IMG_W+')"></div><picture><source media="(orientation: landscape)" srcset="'+TITLE_IMG_W+'"><img class="tart" src="'+TITLE_IMG+'" alt="FIST OF VENGEANCE"></picture><div style="position:absolute;right:.6em;top:.4em;font-size:.6em;color:#c8c0e0;text-shadow:0 0 3px #000">'+BUILD+'</div><div class="tov">'+(hiScore?'<div class="hs">ハイスコア '+hiScore+'</div>':'')+menuHTML((KAINTRY?[{label:'カイン戦（試遊）',act:startKainFight}]:[]).concat(LASTTRY?[{label:'ラストバトル（試遊）',act:startLast}]:[]).concat([{label:'はじめから',act:startFull}],kainOpen?[{label:'カインでプレイ',act:startKain}]:[],[{label:'ステージセレクト',act:toSelect}],[{label:LANG==='en'?'LANGUAGE / 言語: ENGLISH':'言語 / LANGUAGE：日本語',act:toggleLang}],TEST?[{label:'テスト記録',act:()=>showTestLog('title')}]:[]))+'</div></div>'+helpHTML();
@@ -1635,7 +1635,7 @@ function updStrike(){
  if(e&&e.st==='grabbed'&&ESC[e.type]&&p.gt>=ESC[e.type].t&&p.t<4){bossEscape(e);return}
  if(e&&e.st==='grabbed'){e.x=p.x+p.face*hoff(e);e.y=p.y}
  if(p.t===4&&e&&e.st==='grabbed'){
-  const k3=p.gcount===2,kd=k3?12:5;e.hp-=kd;e.flash=5;score+=kd*10;setEnemyHud(e);spark(e.x-p.face*3,e.y-27,k3);hitstop=k3?6:3;if(k3)shake=3;snd(k3?'heavy':'hit');p.gcount++;  // 3発目の膝蹴りは重く（5→12）
+  const k3=p.gcount===2,kd=k3?18:7;e.hp-=kd;e.flash=5;score+=kd*10;setEnemyHud(e);spark(e.x-p.face*3,e.y-27,k3);hitstop=k3?6:3;if(k3)shake=3;snd(k3?'heavy':'hit');p.gcount++;  // 3発目の膝蹴りは重く（5→12）
   if(isGiant(e)){if(e.hp<=0){p.held=null;giantDie(e)}else if(p.gcount>=3){p.held=null;e.st='hurt';e.t=0;e.stun=24;e.vx=p.face*1.2;snd('heavy')}}
   else if(e.hp<=0||p.gcount>=3){p.held=null;if(e.hp<=0)killEnemy(e);knock(e,p.face,1.8,2.4);snd('heavy')}
  }
