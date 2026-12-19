@@ -88,6 +88,107 @@ html,body{margin:0;height:100%;background:#0b0710;color:#fff;font-family:'DotGot
 @keyframes rkin{0%{transform:scale(3);opacity:0}100%{transform:none;opacity:1}}
 #mute{position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:30;font-size:13px;padding:3px 10px;border-radius:12px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.35);color:#fff;cursor:pointer}
 </style>
+<script>
+/* FOV: optional, gameplay-only Google Analytics 4 measurement */
+const FOVAnalytics = (() => {
+  const id = 'G-GH7SF8WJP1', key = 'fov_analytics_consent_v1';
+  const disabled = /[?&](?:test|last|kainfight|ending|cast)/.test(location.search)
+    || location.protocol === 'file:';
+  let consent = null, loaded = false, run = null, dialog = null;
+  try { const v = localStorage.getItem(key); if (v === 'yes' || v === 'no') consent = v; } catch (_) {}
+  function enable() {
+    if (disabled || consent !== 'yes') return;
+    window['ga-disable-' + id] = false;
+    if (loaded) {
+      window.gtag('consent', 'update', {analytics_storage:'granted'});
+      return;
+    }
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = window.gtag || function(){ window.dataLayer.push(arguments); };
+    window.gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+    window.gtag('js', new Date());
+    window.gtag('config', id, {send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,cookie_path:'/fov/',cookie_prefix:'fov'});
+    const tag = document.createElement('script');
+    tag.async = true;
+    tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+    document.head.appendChild(tag);
+    loaded = true;
+  }
+  function choose(v) {
+    consent = v;
+    try { localStorage.setItem(key,v); } catch (_) {}
+    if (v === 'yes') { try { enable(); } catch (_) {} }
+    else {
+      window['ga-disable-' + id] = true;
+      if (loaded) window.gtag('consent','update',{analytics_storage:'denied'});
+    }
+    if (dialog && dialog.open) dialog.close();
+  }
+  function settings() {
+    if (disabled) return;
+    if (!dialog) {
+      dialog = document.createElement('dialog');
+      dialog.setAttribute('aria-label','プレイ状況の計測 / Analytics');
+      dialog.style.cssText = 'box-sizing:border-box;width:min(92vw,480px);max-height:85vh;overflow:auto;padding:22px;background:#170d20;color:#fff;border:1px solid #ffd23a;border-radius:12px;font:14px/1.6 system-ui,sans-serif;touch-action:auto;';
+      dialog.innerHTML = '<h2 style="font-size:18px;margin:0 0 10px;color:#ffd23a">プレイ状況の計測 / Analytics</h2>'
+        + '<p>ゲームの改善のため、Google Analytics を使用し、プレイ開始・ステージ到達・クリアを集計します。Cookie およびブラウザ・端末情報などが Google に送信されます。広告目的の計測は無効にしています。許可しなくてもゲームは遊べます。</p>'
+        + '<p lang="en">Google Analytics uses cookies and device/browser data to measure game starts and level completion. Advertising features are disabled. You can play without allowing analytics.</p>'
+        + '<p><a href="https://policies.google.com/technologies/partner-sites?hl=ja" target="_blank" rel="noopener noreferrer" style="color:#ffd23a">Google によるデータの利用 / Google privacy information</a></p>'
+        + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-choice="yes" style="flex:1;padding:10px;background:#ffd23a;color:#150c18;border:1px solid #ffd23a;border-radius:6px;cursor:pointer;font:inherit">許可する / Allow</button><button type="button" data-choice="no" style="flex:1;padding:10px;background:#241b2f;color:#fff;border:1px solid #b5a9c1;border-radius:6px;cursor:pointer;font:inherit">許可しない / Decline</button></div>'
+        + '<p style="font-size:12px;margin-bottom:0">タイトル画面の「計測設定」からいつでも変更できます。 / Change your choice from the title screen.</p>';
+      dialog.addEventListener('click', e => {
+        const b = e.target.closest('[data-choice]'); if (b) choose(b.dataset.choice);
+      });
+      dialog.addEventListener('touchmove', e => e.stopPropagation(), {passive:true});
+      dialog.addEventListener('keydown', e => e.stopPropagation());
+      dialog.addEventListener('keyup', e => e.stopPropagation());
+      dialog.addEventListener('cancel', e => { e.preventDefault(); choose(consent || 'no'); });
+      document.body.appendChild(dialog);
+    }
+    if (!dialog.open && typeof dialog.showModal === 'function') dialog.showModal();
+  }
+  function emit(name, params) {
+    if (disabled || consent !== 'yes' || !loaded) return;
+    try { window.gtag('event',name,params); } catch (_) {}
+  }
+  function begin(mode, character) {
+    run = {mode, character, started:false, stages:new Set(), cleared:new Set(), finished:false};
+  }
+  function metadata(n) {
+    return {game_mode:run.mode,character:run.character,stage_number:n,level_name:'stage_'+n};
+  }
+  function stageStart(n) {
+    if (!run || run.stages.has(n)) return;
+    if (!run.started) {
+      run.started = true;
+      emit('game_start',metadata(n));
+    }
+    run.stages.add(n);
+    emit('stage_'+n+'_start',metadata(n));
+  }
+  function stageClear(n, total) {
+    if (!run || !run.stages.has(n) || run.cleared.has(n)) return;
+    run.cleared.add(n);
+    emit('stage_'+n+'_clear',metadata(n));
+    if (run.mode === 'full' && !run.finished &&
+        n === total && Array.from({length:total},(_,i)=>i+1).every(i=>run.cleared.has(i))) {
+      run.finished = true;
+      emit('game_clear',metadata(n));
+    }
+  }
+  function settingsHTML() {
+    return disabled ? '' : '<div style="text-align:center;padding:12px 6px 24px;color:#b5a9c1"><button type="button" onclick="FOVAnalytics.settings()" style="font:inherit;color:inherit;background:#170d20;border:1px solid #60566c;border-radius:6px;padding:7px 12px;cursor:pointer">計測設定 / Analytics settings</button></div>';
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    try {
+      if (disabled) return;
+      if (consent === 'yes') enable();
+      else if (consent === null) settings();
+    } catch (_) {} // analytics must never prevent gameplay
+  });
+  return {begin,stageStart,stageClear,settings,settingsHTML};
+})();
+</script>
 </head>
 <body>
 <div id="game">
@@ -1024,7 +1125,7 @@ function menuHTML(items){menuItems=items;if(menuSel>=items.length)menuSel=0;retu
 function menuRefresh(){scr.querySelectorAll('.mi').forEach((el,i)=>el.classList.toggle('on',i===menuSel))}
 function menuAct(){const it=menuItems[menuSel];if(it){snd('decide');menuItems=[];it.act()}}
 const EXTEND=[50000,150000,300000];
-function resetRun(){score=0;lives=2;continues=3;nextExtend=50000;hintShown=false;grabHint=false}
+function resetRun(){FOVAnalytics.begin(runMode,KAIN?'kain':'jin');score=0;lives=2;continues=3;nextExtend=50000;hintShown=false;grabHint=false}
 function startFull(){KAIN=false;runMode='full';resetRun();startMovie()}
 function startKain(){KAIN=true;runMode='full';resetRun();startStage(0)}
 const LASTTRY=/[?&]last/.test(location.search);
@@ -1128,7 +1229,7 @@ function endKeyHTML(){const u=KAIN?END_IMG_K:END_IMG_J,w=KAIN?END_IMG_KW:END_IMG
 const BUILD='12月12日 13時40分版';
 function toggleLang(){LANG=LANG==='en'?'ja':'en';try{localStorage.setItem('haito_lang',LANG)}catch(e){}applyLang();showScreen(titleHTML())}  // 選んだ言語は次回も使う
 function titleHTML(){
- return '<div class="tkey"><div class="tbg tbgP" style="background-image:url('+TITLE_IMG+')"></div><div class="tbg tbgL" style="background-image:url('+TITLE_IMG_W+')"></div><picture><source media="(orientation: landscape)" srcset="'+TITLE_IMG_W+'"><img class="tart" src="'+TITLE_IMG+'" alt="FIST OF VENGEANCE"></picture><div style="position:absolute;right:.6em;top:.4em;font-size:.6em;color:#c8c0e0;text-shadow:0 0 3px #000">'+BUILD+'</div><div class="tov">'+(hiScore?'<div class="hs">ハイスコア '+hiScore+'</div>':'')+menuHTML((KAINTRY?[{label:'カイン戦（試遊）',act:startKainFight}]:[]).concat(LASTTRY?[{label:'ラストバトル（試遊）',act:startLast}]:[]).concat([{label:'はじめから',act:startFull}],kainOpen?[{label:'カインでプレイ',act:startKain}]:[],[{label:'ステージセレクト',act:toSelect}],[{label:LANG==='en'?'LANGUAGE / 言語: ENGLISH':'言語 / LANGUAGE：日本語',act:toggleLang}],TEST?[{label:'テスト記録',act:()=>showTestLog('title')}]:[]))+'</div></div>'+helpHTML();
+ return '<div class="tkey"><div class="tbg tbgP" style="background-image:url('+TITLE_IMG+')"></div><div class="tbg tbgL" style="background-image:url('+TITLE_IMG_W+')"></div><picture><source media="(orientation: landscape)" srcset="'+TITLE_IMG_W+'"><img class="tart" src="'+TITLE_IMG+'" alt="FIST OF VENGEANCE"></picture><div style="position:absolute;right:.6em;top:.4em;font-size:.6em;color:#c8c0e0;text-shadow:0 0 3px #000">'+BUILD+'</div><div class="tov">'+(hiScore?'<div class="hs">ハイスコア '+hiScore+'</div>':'')+menuHTML((KAINTRY?[{label:'カイン戦（試遊）',act:startKainFight}]:[]).concat(LASTTRY?[{label:'ラストバトル（試遊）',act:startLast}]:[]).concat([{label:'はじめから',act:startFull}],kainOpen?[{label:'カインでプレイ',act:startKain}]:[],[{label:'ステージセレクト',act:toSelect}],[{label:LANG==='en'?'LANGUAGE / 言語: ENGLISH':'言語 / LANGUAGE：日本語',act:toggleLang}],TEST?[{label:'テスト記録',act:()=>showTestLog('title')}]:[]))+'</div></div>'+helpHTML()+FOVAnalytics.settingsHTML();
 }
 /* ===== タイトルの図解 ===== */
 const HELPIMG={};
@@ -1173,7 +1274,7 @@ function startStage(i){
  const EL=S.th.kind==='elevator';
  for(const [i,b] of S.barrels.entries())ents.push({kind:'barrel',x:mx(b[0]),y:b[1],z:EL?180+i*90:0,item:b[2],look:EL?(i%2?'crate':'drum'):undefined});
  for(const [i,w] of (S.th.weapons||[]).entries()){if(EL)ents.push({kind:'barrel',x:Math.min(mx(w[0]),PITX-20),y:w[1],z:240+i*90,item:w[2],look:'crate'});else ents.push({kind:'weapon',type:w[2],x:mx(w[0]),y:w[1],z:0,t:30})}
- mode='play';stageDied=false;tallyEl.style.display='none';document.getElementById('pname').textContent=TR(KAIN?'カイン':'ジン');hideScreen();hud.style.display='block';showMsg(S.th.name,170);playMusic(S.th.music,true);
+ mode='play';stageDied=false;tallyEl.style.display='none';document.getElementById('pname').textContent=TR(KAIN?'カイン':'ジン');hideScreen();hud.style.display='block';showMsg(S.th.name,170);playMusic(S.th.music,true);FOVAnalytics.stageStart(i+1);
 }
 function showEnding(){mode='ending';hud.style.display='none';playMusic('ending');loadBgm('cast');showScreen(endKeyHTML()+'<div class="big" style="margin-top:.6em">おわり</div><p>スコア '+score+'</p><p>ハイスコア '+Math.max(hiScore,score)+'</p><div class="blink">タップで次へ</div>');fitEndLines()}
 // エンディングの文は1行に収める（はみ出す行だけ文字を小さくする）
@@ -2576,7 +2677,7 @@ function updWaves(){
    q.done=true;{const ne=spawnEnemy(q);if(q.mb&&ne)ne.mb=1}n++;const nx=spawnQ.find(o=>!o.done);if(nx)spawnQ.nextT=waveT+Math.max(WV.gap||20,nx.d-q.d)}}
  const alive=ents.some(e=>e.kind==='enemy'&&!e.dead);
  if(!spawnQ.some(q=>!q.done)&&!alive&&waveT>30){lock=false;waveI++;
-  if(waveI>=S.waves.length){clearT=stageIdx===LAST?320:230;clearT+=80;{const hb=Math.max(0,Math.round(P.hp))*100,nb=stageDied?0:10000,s0=score;score+=hb+nb;saveHi();const rk=stageRank();S.tally={t:0,s0,lines:['体力ボーナス　'+hb,'ノーミスボーナス　'+(stageDied?'なし':nb),'最大連続ヒット　'+(S.maxChain||0)],tot:hb+nb,rk,rkNew:saveRank(rk)};tallyEl.innerHTML='';tallyEl.style.display='block'}showMsg(stageIdx===LAST?'デッドエンド団　壊滅！':('第'+(stageIdx+1)+'区　突破！'),220);playMusic('_mute');if(!S.cs)S.clearMus=1;
+  if(waveI>=S.waves.length){FOVAnalytics.stageClear(stageIdx+1,LAST+1);clearT=stageIdx===LAST?320:230;clearT+=80;{const hb=Math.max(0,Math.round(P.hp))*100,nb=stageDied?0:10000,s0=score;score+=hb+nb;saveHi();const rk=stageRank();S.tally={t:0,s0,lines:['体力ボーナス　'+hb,'ノーミスボーナス　'+(stageDied?'なし':nb),'最大連続ヒット　'+(S.maxChain||0)],tot:hb+nb,rk,rkNew:saveRank(rk)};tallyEl.innerHTML='';tallyEl.style.display='block'}showMsg(stageIdx===LAST?'デッドエンド団　壊滅！':('第'+(stageIdx+1)+'区　突破！'),220);playMusic('_mute');if(!S.cs)S.clearMus=1;
    if(stageIdx===LAST&&!S.cs&&!KAIN){mika={kind:'npc',spr:'mika',pal:Object.assign({},BASEPAL,PALS.mika,{id:'mika'}),sc:1,x:cam+W-50,y:150,z:0,face:-1,st:'tied',t:0,T:{}};ents.push(mika)}}
   else if(S.th.suiteAt===waveI){S.enterT=1}
   else if(gateWave()===waveI){S.gate=1;S.gateW=0}
